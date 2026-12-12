@@ -27,21 +27,7 @@ A colorful, interactive hospital dashboard built as a **Data Structures & Algori
 
 ---
 
-## 📸 Screenshots
 
-<div align="center">
-
-### 📝 Register Patient
-<img src="screenshots/1-register-patient.png" alt="Register Patient" width="420">
-
-### 🚨 Emergency Ward (Max-Heap) and 🩺 Normal OPD (Linked List Queue)
-<img src="screenshots/2-emergency-and-opd.png" alt="Emergency Ward and Normal OPD" width="560">
-
-### 🔍 Search Patient (Hash Table)
-<img src="screenshots/3-search-patient.png" alt="Search Patient" width="420">
-
-### 🗂️ Hash Table Buckets
-<img src="screenshots/4-hash-table-buckets.png" alt="Hash Table Buckets" width="420">
 
 </div>
 
