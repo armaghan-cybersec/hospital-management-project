@@ -111,7 +111,7 @@ py -m pip install streamlit
 py -m streamlit run app.py
 ```
 
-The app opens at **http://localhost:8501**
+The app opens at **https://hospital-management-project-v1o1.streamlit.app/**
 
 ---
 
