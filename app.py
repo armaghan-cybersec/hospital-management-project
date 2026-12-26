@@ -31,6 +31,24 @@ html, body, .stApp { font-family: 'Inter', system-ui, sans-serif; }
 .stApp { background: #F4F6F9; }
 .block-container { padding-top: 1.4rem; max-width: 1450px; }
 #MainMenu, footer, .stDeployButton { display: none; }
+:root { color-scheme: light; }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stHeader"] * { color: #1F2933; }
+.stApp [data-testid="stWidgetLabel"], .stApp [data-testid="stWidgetLabel"] * { color: #1F2933 !important; }
+.stApp [data-testid="stRadio"] * { color: #1F2933 !important; }
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] * { color: #667085 !important; }
+.stApp [data-testid="stMarkdownContainer"] p { color: #1F2933; }
+.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="input"] > div { background: #fff !important; border-color: #CBD2DC !important; }
+.stApp input { background: #fff !important; color: #1F2933 !important; -webkit-text-fill-color: #1F2933 !important; }
+.stApp input::placeholder { color: #98A2B3 !important; -webkit-text-fill-color: #98A2B3 !important; }
+.stApp [data-testid="stNumberInputStepDown"], .stApp [data-testid="stNumberInputStepUp"] { background: #F1F3F5 !important; color: #1F2933 !important; }
+.stApp [data-testid="stBaseButton-secondary"] { background: #fff !important; border: 1px solid #CBD2DC !important; }
+.stApp [data-testid="stBaseButton-secondary"], .stApp [data-testid="stBaseButton-secondary"] * { color: #1F2933 !important; }
+.stApp [data-testid="stBaseButton-primary"] { background: #0B5CAD !important; border: 1px solid #0B5CAD !important; }
+.stApp [data-testid="stBaseButton-primary"], .stApp [data-testid="stBaseButton-primary"] * { color: #fff !important; }
+.stApp [data-testid="stBaseButton-secondary"]:hover { border-color: #0B5CAD !important; background: #F1F6FC !important; }
+[data-testid="stSidebar"] { background: #fff; border-right: 1px solid #E4E9F0; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] * { color: #1F2933; }
 .topbar { background: #0B2545; color: #fff; padding: 20px 26px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .brand { font-size: 24px; font-weight: 700; letter-spacing: .2px; }
 .sub { font-size: 13px; color: #9FB3C8; margin-top: 4px; }
@@ -71,9 +89,9 @@ html, body, .stApp { font-family: 'Inter', system-ui, sans-serif; }
 .qarrow { color: #0B7285; font-size: 20px; font-weight: 700; }
 .qnode.null { border-top-color: #98A2B3; color: #98A2B3; font-family: 'JetBrains Mono', monospace; font-size: 12px; display: flex; align-items: center; justify-content: center; min-width: 60px; }
 .brow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid #E4E9F0; border-radius: 8px; background: #fff; margin-bottom: 6px; }
-.bidx { font-family: 'JetBrains Mono', monospace; font-weight: 700; background: #2F9E44; color: #fff; border-radius: 6px; padding: 6px 10px; min-width: 44px; text-align: center; }
+.bidx { font-family: 'JetBrains Mono', monospace; font-weight: 700; background: #2F9E44; color: #fff; border-radius: 6px; padding: 6px 10px; min-width: 44px; text-align: center; white-space: nowrap; flex-shrink: 0; }
 .bchain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.hnode { background: #EBFBEE; border: 1px solid #B2E2BD; color: #1B5E2B; padding: 4px 10px; border-radius: 6px; font-size: 12.5px; }
+.hnode { white-space: nowrap; background: #EBFBEE; border: 1px solid #B2E2BD; color: #1B5E2B; padding: 4px 10px; border-radius: 6px; font-size: 12.5px; }
 .hnode.done { background: #F1F3F5; border-color: #DEE2E6; color: #868E96; }
 .harrow { color: #2F9E44; font-weight: 700; }
 .hnull { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #ADB5BD; }
