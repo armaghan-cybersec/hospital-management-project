@@ -1,384 +1,422 @@
+"""
+app.py
+------
+Streamlit frontend for the Hospital Patient Management System.
+Run with:  streamlit run app.py
+"""
+
 import html
-
 import streamlit as st
+from dsa_logic import PatientRecord, PatientRecordHash, EmergencyMaxHeap, NormalOPDQueue
 
-from dsa_logic import EmergencyMaxHeap, NormalQueue, Patient, PatientHashTable
+# ----------------------------------------------------------------------
+# PAGE SETUP
+# ----------------------------------------------------------------------
+st.set_page_config(page_title="Hospital Patient Management System", page_icon="🏥", layout="wide")
 
+# Theme colors (one color per data structure)
+RED = "#E03131"      # Emergency Ward  -> Max-Heap
+BLUE = "#0B7285"     # Normal OPD      -> Linked List Queue
+GREEN = "#2F9E44"    # Records         -> Hash Table
+PURPLE = "#6741D9"   # Search
 
-# -----------------------------------------------------------------------------
-# PAGE SETTINGS
-# -----------------------------------------------------------------------------
-st.set_page_config(
-    page_title="MediCare Hospital",
-    page_icon="🏥",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
-
-
-# -----------------------------------------------------------------------------
-# SMALL SVG ICONS
-# These are vector icons, so they remain sharp on every screen.
-# -----------------------------------------------------------------------------
-def icon(name, color="#2F80ED", size=22):
-    paths = {
-        "heart": '<path d="M20.8 8.7c0 5.2-8.8 10.3-8.8 10.3S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.8 2.3Z"/><path d="M4 12h3l1.5-3 2.2 6 2-4H16"/>',
-        "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-        "calendar": '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
-        "alert": '<path d="M10.3 3.2 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
-        "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-        "plus": '<path d="M12 5v14M5 12h14"/>',
-        "queue": '<path d="M4 6h16M4 12h16M4 18h10"/><path d="m18 16 2 2-2 2"/>',
-        "chart": '<path d="M4 19V5M4 19h17"/><path d="m7 15 3-4 3 2 5-7"/>',
-        "check": '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
-        "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    }
-    body = paths.get(name, paths["heart"])
-    return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
-
-
-# -----------------------------------------------------------------------------
-# VISUAL DESIGN
-# -----------------------------------------------------------------------------
+# ----------------------------------------------------------------------
+# CUSTOM CSS  (all the colors, cards and layout of the dashboard)
+# ----------------------------------------------------------------------
 st.markdown(
     """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap');
-
-    :root {
-        --navy: #102A43;
-        --blue: #2F80ED;
-        --teal: #16A6A0;
-        --red: #E85D75;
-        --ink: #17324D;
-        --muted: #7D8FA3;
-        --line: #E4ECF3;
-        --bg: #F5F8FC;
-        --white: #FFFFFF;
-    }
-
-    .stApp { background: var(--bg); font-family: 'DM Sans', sans-serif; }
-    h1, h2, h3, h4, p, label, div { font-family: 'DM Sans', sans-serif; }
-    [data-testid="stSidebar"] { background: var(--navy); border-right: 0; }
-    [data-testid="stSidebar"] * { color: #EAF3FB !important; }
-    [data-testid="stSidebar"] .stRadio label { padding: 8px 5px; border-radius: 9px; }
-    [data-testid="stSidebar"] .stRadio label:hover { background: rgba(255,255,255,.10); }
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { color: white; }
-    .block-container { padding-top: 2rem; padding-bottom: 3rem; max-width: 1450px; }
-
-    .brand-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 3px; }
-    .brand-mark { background: #2F80ED; width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-    .brand-name { color: white; font-family: 'Manrope', sans-serif; font-size: 22px; font-weight: 800; }
-    .brand-sub { color: #AFC8DF; font-size: 12px; margin: 4px 0 31px 49px; }
-    .side-caption { color: #86A4C1 !important; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; margin-top: 24px; }
-
-    .eyebrow { color: var(--muted); font-size: 13px; margin: 0; }
-    .main-title { color: var(--ink); font-family: 'Manrope', sans-serif; font-size: 30px; font-weight: 800; margin: 1px 0 4px; letter-spacing: -.5px; }
-    .main-subtitle { color: var(--muted); font-size: 14px; margin-bottom: 22px; }
-    .profile { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 8px 13px; display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
-    .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg,#BDE7F0,#F5C6D5); display: flex; align-items: center; justify-content: center; color: var(--navy); font-weight: 800; }
-    .profile-name { color: var(--ink); font-size: 12px; font-weight: 700; }
-    .profile-role { color: var(--muted); font-size: 10px; }
-
-    .metric { background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; min-height: 112px; box-shadow: 0 5px 20px rgba(25,65,100,.045); }
-    .metric-top { display: flex; justify-content: space-between; align-items: center; }
-    .metric-icon { background: #EBF5FF; border-radius: 11px; padding: 8px; line-height: 0; }
-    .metric-label { color: var(--muted); font-size: 12px; font-weight: 600; margin-top: 13px; }
-    .metric-number { color: var(--ink); font-family: 'Manrope', sans-serif; font-size: 27px; font-weight: 800; margin-top: 2px; }
-    .metric-note { color: #2A91C7; font-size: 11px; margin-top: 2px; }
-    .metric-note.red { color: var(--red); }
-    .metric-note.green { color: #159B78; }
-
-    .section-heading { color: var(--ink); font-family: 'Manrope', sans-serif; font-size: 17px; font-weight: 800; margin: 22px 0 10px; }
-    .panel { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 5px 20px rgba(25,65,100,.04); }
-    .panel-title { color: var(--ink); font-family: 'Manrope', sans-serif; font-size: 15px; font-weight: 800; }
-    .panel-subtitle { color: var(--muted); font-size: 11px; margin-top: 3px; }
-    .patient-card { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
-    .patient-name { color: var(--ink); font-size: 14px; font-weight: 700; margin-top: 8px; }
-    .patient-name small { color: #A0AFBD; font-weight: 500; }
-    .patient-info { color: var(--muted); font-size: 11px; margin-top: 4px; }
-    .tag-red, .tag-blue { padding: 4px 8px; border-radius: 20px; font-size: 9px; font-weight: 800; letter-spacing: .4px; }
-    .tag-red { color: #D64F67; background: #FFF0F2; }
-    .tag-blue { color: #2878C8; background: #EDF6FF; }
-    .empty { color: #9AA8B7; text-align: center; padding: 25px 0; font-size: 13px; }
-    .info-strip { background: #EDF7FF; border: 1px solid #D8EBFB; color: #2878C8; border-radius: 11px; padding: 11px 13px; font-size: 12px; }
-    div.stButton > button { border-radius: 9px; font-weight: 700; min-height: 42px; }
-    div[data-testid="stForm"] { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
-    </style>
-    """,
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+html, body, .stApp { font-family: 'Inter', system-ui, sans-serif; }
+.stApp { background: #F4F6F9; }
+.block-container { padding-top: 1.4rem; max-width: 1450px; }
+#MainMenu, footer, .stDeployButton { display: none; }
+.topbar { background: #0B2545; color: #fff; padding: 20px 26px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.brand { font-size: 24px; font-weight: 700; letter-spacing: .2px; }
+.sub { font-size: 13px; color: #9FB3C8; margin-top: 4px; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 1px solid; background: rgba(255,255,255,.06); }
+.stat { background: #fff; border: 1px solid #E4E9F0; border-top: 4px solid; border-radius: 10px; padding: 14px 18px; }
+.stat-label { font-size: 12px; font-weight: 600; color: #667085; text-transform: uppercase; letter-spacing: .6px; }
+.stat-value { font-size: 30px; font-weight: 700; color: #1F2933; margin-top: 2px; }
+.sec { display: flex; gap: 10px; align-items: center; margin: 6px 0 10px; }
+.dot { width: 6px; height: 30px; border-radius: 3px; }
+.sec-title { font-size: 16px; font-weight: 700; color: #1F2933; }
+.sec-sub { font-size: 12px; color: #667085; }
+.notice { padding: 10px 14px; border-radius: 8px; font-size: 14px; margin: 8px 0; border-left: 4px solid; }
+.notice.success { background: #EBFBEE; border-color: #2F9E44; color: #1B5E2B; }
+.notice.error { background: #FFF0F0; border-color: #E03131; color: #8A1C1C; }
+.notice.warning { background: #FFF9DB; border-color: #F59F00; color: #7A5200; }
+.empty-box { padding: 14px; border: 1px dashed #CBD2DC; border-radius: 8px; color: #98A2B3; font-size: 13px; text-align: center; background: #FBFCFE; }
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.cell { background: #fff; border: 1px solid #E4E9F0; border-top: 4px solid; border-radius: 8px; padding: 8px 10px; min-width: 100px; text-align: center; }
+.cell.top { box-shadow: 0 0 0 2px #F5B700; }
+.cell-tag { font-size: 9px; font-weight: 700; color: #B58100; letter-spacing: .6px; }
+.cell-idx { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #98A2B3; }
+.cell-main { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 14px; color: #1F2933; }
+.cell-sub { font-size: 12px; color: #475467; margin-bottom: 4px; }
+.sev { display: inline-block; color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.tree { margin-top: 12px; padding: 10px; background: #FBFCFE; border: 1px dashed #D5DCE6; border-radius: 8px; overflow-x: auto; }
+.tree-title { font-size: 11px; font-weight: 600; color: #98A2B3; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
+.trow { display: flex; align-items: center; margin: 6px 0; }
+.tlevel { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #98A2B3; width: 26px; }
+.tnodes { display: flex; flex: 1; justify-content: space-around; gap: 6px; }
+.tcol { text-align: center; }
+.tnode { width: 34px; height: 34px; border-radius: 50%; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+.tid { font-size: 10px; color: #667085; }
+.qnode { background: #fff; border: 1px solid #C5DEE4; border-top: 4px solid #0B7285; border-radius: 8px; padding: 8px 12px; min-width: 92px; text-align: center; }
+.qtag { font-size: 10px; font-weight: 700; color: #0B7285; letter-spacing: .6px; height: 13px; }
+.qid { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: #1F2933; }
+.qname { font-size: 12px; color: #475467; }
+.qarrow { color: #0B7285; font-size: 20px; font-weight: 700; }
+.qnode.null { border-top-color: #98A2B3; color: #98A2B3; font-family: 'JetBrains Mono', monospace; font-size: 12px; display: flex; align-items: center; justify-content: center; min-width: 60px; }
+.brow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid #E4E9F0; border-radius: 8px; background: #fff; margin-bottom: 6px; }
+.bidx { font-family: 'JetBrains Mono', monospace; font-weight: 700; background: #2F9E44; color: #fff; border-radius: 6px; padding: 6px 10px; min-width: 44px; text-align: center; }
+.bchain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hnode { background: #EBFBEE; border: 1px solid #B2E2BD; color: #1B5E2B; padding: 4px 10px; border-radius: 6px; font-size: 12.5px; }
+.hnode.done { background: #F1F3F5; border-color: #DEE2E6; color: #868E96; }
+.harrow { color: #2F9E44; font-weight: 700; }
+.hnull { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #ADB5BD; }
+.empty { color: #ADB5BD; font-size: 13px; font-style: italic; }
+.result { border-radius: 10px; padding: 14px 16px; margin: 10px 0; border: 1px solid; }
+.result.ok { background: #F3F0FF; border-color: #D0BFFF; color: #3B2A8C; }
+.result.no { background: #FFF0F0; border-color: #FFC9C9; color: #8A1C1C; }
+.r-title { font-weight: 700; margin-bottom: 6px; }
+.r-row { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
+.log-item { font-size: 12.5px; color: #475467; padding: 5px 0; border-bottom: 1px solid #EEF1F5; }
+.footer { text-align: center; color: #98A2B3; font-size: 12px; margin-top: 22px; padding-top: 12px; border-top: 1px solid #E4E9F0; }
+</style>
+""",
     unsafe_allow_html=True,
 )
 
 
-# -----------------------------------------------------------------------------
-# APP DATA
-# -----------------------------------------------------------------------------
-if "records" not in st.session_state:
-    st.session_state.records = PatientHashTable()
-if "emergency_heap" not in st.session_state:
+# ----------------------------------------------------------------------
+# SESSION STATE
+# Streamlit re-runs this whole file on every click, so normal variables are
+# reset each time. st.session_state survives the re-runs, so we keep our
+# three data structures (and the form values) inside it.
+# ----------------------------------------------------------------------
+def init_state():
+    st.session_state.hash_table = PatientRecordHash(size=7)
     st.session_state.emergency_heap = EmergencyMaxHeap()
-if "normal_queue" not in st.session_state:
-    st.session_state.normal_queue = NormalQueue()
-if "treated" not in st.session_state:
-    st.session_state.treated = []
-if "arrival_no" not in st.session_state:
-    st.session_state.arrival_no = 0
-if "next_id" not in st.session_state:
-    st.session_state.next_id = 1001
-
-records = st.session_state.records
-emergency_heap = st.session_state.emergency_heap
-normal_queue = st.session_state.normal_queue
-
-
-def type_name(patient):
-    return "Emergency" if patient.department == "Emergency" else "Normal OPD"
+    st.session_state.opd_queue = NormalOPDQueue()
+    st.session_state.arrival_counter = 0
+    st.session_state.treated_count = 0
+    st.session_state.log = []
+    st.session_state.msg_reg = None
+    st.session_state.msg_doc = None
+    st.session_state.search_result = None
+    st.session_state.in_id = 101
+    st.session_state.in_name = ""
+    st.session_state.in_dept = "Emergency"
+    st.session_state.in_search = 101
 
 
-def card(patient):
-    label_class = "tag-red" if patient.department == "Emergency" else "tag-blue"
-    label = type_name(patient).upper()
-    name = html.escape(patient.name)
-    problem = html.escape(patient.problem)
-    return f"""
-    <div class="patient-card">
-        <span class="{label_class}">{label}</span>
-        <div class="patient-name">{name} <small>#{patient.patient_id}</small></div>
-        <div class="patient-info">{problem} &nbsp; • &nbsp; Age {patient.age} &nbsp; • &nbsp; {patient.status}</div>
-    </div>
-    """
+if "hash_table" not in st.session_state:    # only the very first time
+    init_state()
 
 
-def table_rows(patient_list):
-    return [
-        {
-            "ID": patient.patient_id,
-            "Patient": patient.name,
-            "Age": patient.age,
-            "Problem": patient.problem,
-            "Department": patient.department,
-            "Status": patient.status,
-        }
-        for patient in patient_list
+# ----------------------------------------------------------------------
+# ACTIONS  (button callbacks)
+# A callback runs BEFORE the page is redrawn, so the numbers and visuals
+# on screen are always up to date after a click.
+# ----------------------------------------------------------------------
+def add_log(text):
+    st.session_state.log.insert(0, text)          # newest first
+    st.session_state.log = st.session_state.log[:8]
+
+
+def add_patient(pid, name, dept, severity):
+    """Put one patient into the hash table AND the correct queue."""
+    ss = st.session_state
+    if ss.hash_table.search(pid) is not None:
+        return False, f"Patient ID {pid} already exists."
+    ss.arrival_counter += 1
+    record = PatientRecord(pid, name, dept, severity if dept == "Emergency" else 0, ss.arrival_counter)
+    ss.hash_table.insert(record)                  # every patient is stored here
+    if dept == "Emergency":
+        ss.emergency_heap.insert(record)          # emergency -> max-heap
+    else:
+        ss.opd_queue.enqueue(record)              # OPD -> linked list queue
+    add_log(f"Registered #{pid} {name} ({dept})")
+    return True, f"{name} (ID {pid}) registered in {dept}."
+
+
+def on_register():
+    ss = st.session_state
+    name = ss.in_name.strip()
+    if name == "":
+        ss.msg_reg = ("warning", "Please enter the patient name.")
+        return
+    ok, text = add_patient(int(ss.in_id), name, ss.in_dept, ss.get("in_sev", 5))
+    ss.msg_reg = ("success" if ok else "error", text)
+    if ok:
+        ss.in_id += 1                             # ready for the next patient
+        ss.in_name = ""
+
+
+def on_treat_emergency():
+    ss = st.session_state
+    patient = ss.emergency_heap.extract_max()     # most critical patient
+    if patient is None:
+        ss.msg_doc = ("warning", "No emergency patients are waiting.")
+        return
+    patient.status = "Treated"
+    ss.treated_count += 1
+    ss.msg_doc = ("success", f"Now treating {patient.name} (ID {patient.patient_id}), severity {patient.severity}.")
+    add_log(f"Treated #{patient.patient_id} {patient.name} (Emergency, severity {patient.severity})")
+
+
+def on_treat_opd():
+    ss = st.session_state
+    patient = ss.opd_queue.dequeue()              # patient at the front
+    if patient is None:
+        ss.msg_doc = ("warning", "No OPD patients are waiting.")
+        return
+    patient.status = "Treated"
+    ss.treated_count += 1
+    ss.msg_doc = ("success", f"Now treating {patient.name} (ID {patient.patient_id}), first come first served.")
+    add_log(f"Treated #{patient.patient_id} {patient.name} (OPD)")
+
+
+def on_search():
+    ss = st.session_state
+    pid = int(ss.in_search)
+    ss.search_result = (ss.hash_table.search(pid), pid)
+
+
+def on_load_sample():
+    sample = [
+        (201, "Ahmed Raza", "Emergency", 9), (202, "Sara Khan", "Emergency", 4),
+        (203, "Bilal Hussain", "Emergency", 10), (204, "Hina Malik", "Emergency", 6),
+        (205, "Usman Tariq", "Emergency", 7), (301, "Ayesha Noor", "Normal OPD", 0),
+        (302, "Zain Ali", "Normal OPD", 0), (303, "Maryam Iqbal", "Normal OPD", 0),
     ]
+    for pid, name, dept, sev in sample:
+        add_patient(pid, name, dept, sev)         # duplicates are skipped automatically
+    st.session_state.msg_reg = ("success", "Sample patients loaded.")
 
 
-def waiting_patients():
-    return emergency_heap.items + normal_queue.items
+def on_reset():
+    init_state()
 
 
-def show_header(title, subtitle):
-    st.markdown('<p class="eyebrow">MediCare Hospital  •  Patient Services</p>', unsafe_allow_html=True)
-    st.markdown(f'<div class="main-title">{title}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="main-subtitle">{subtitle}</div>', unsafe_allow_html=True)
+# ----------------------------------------------------------------------
+# HTML HELPERS  (build the visual pieces)
+# html.escape() stops a patient name like "<b>" from breaking the page.
+# ----------------------------------------------------------------------
+def sev_color(severity):
+    if severity >= 8:
+        return "#C92A2A"      # critical
+    if severity >= 5:
+        return "#E8590C"      # serious
+    return "#F08C00"          # stable
 
 
-# -----------------------------------------------------------------------------
-# SIDEBAR
-# -----------------------------------------------------------------------------
-st.sidebar.markdown(
-    f'<div class="brand-row"><div class="brand-mark">{icon("heart", "#FFFFFF", 23)}</div><div class="brand-name">MediCare</div></div>',
+def section(title, subtitle, color):
+    return (f"<div class='sec'><div class='dot' style='background:{color}'></div>"
+            f"<div><div class='sec-title'>{title}</div><div class='sec-sub'>{subtitle}</div></div></div>")
+
+
+def notice(msg):
+    if msg is not None:
+        kind, text = msg
+        st.markdown(f"<div class='notice {kind}'>{html.escape(text)}</div>", unsafe_allow_html=True)
+
+
+def heap_array_html(items):
+    if len(items) == 0:
+        return "<div class='empty-box'>Heap is empty. Register an emergency patient to begin.</div>"
+    cells = ""
+    for i, p in enumerate(items):
+        color = sev_color(p.severity)
+        top = " top" if i == 0 else ""
+        tag = "ROOT / MAX" if i == 0 else "&nbsp;"
+        cells += (f"<div class='cell{top}' style='border-top-color:{color}'>"
+                  f"<div class='cell-tag'>{tag}</div><div class='cell-idx'>[{i}]</div>"
+                  f"<div class='cell-main'>#{p.patient_id}</div><div class='cell-sub'>{html.escape(p.name)}</div>"
+                  f"<span class='sev' style='background:{color}'>Severity {p.severity}</span></div>")
+    return f"<div class='flow'>{cells}</div>"
+
+
+def heap_tree_html(items):
+    # Level 0 has 1 node, level 1 has 2, level 2 has 4 ... (2 ** level)
+    rows = ""
+    level = 0
+    start = 0
+    while start < len(items):
+        count = 2 ** level
+        nodes = ""
+        for p in items[start:start + count]:
+            nodes += (f"<div class='tcol'><div class='tnode' style='background:{sev_color(p.severity)}'>"
+                      f"{p.severity}</div><div class='tid'>#{p.patient_id}</div></div>")
+        rows += f"<div class='trow'><span class='tlevel'>L{level}</span><div class='tnodes'>{nodes}</div></div>"
+        start += count
+        level += 1
+    return f"<div class='tree'><div class='tree-title'>Tree view (severity inside each node)</div>{rows}</div>"
+
+
+def queue_html(items):
+    if len(items) == 0:
+        return "<div class='empty-box'>Queue is empty. Register an OPD patient to begin.</div>"
+    parts = ""
+    for i, p in enumerate(items):
+        if len(items) == 1:
+            tag = "FRONT / REAR"
+        elif i == 0:
+            tag = "FRONT"
+        elif i == len(items) - 1:
+            tag = "REAR"
+        else:
+            tag = "&nbsp;"
+        parts += (f"<div class='qnode'><div class='qtag'>{tag}</div><div class='qid'>#{p.patient_id}</div>"
+                  f"<div class='qname'>{html.escape(p.name)}</div></div><div class='qarrow'>&#8594;</div>")
+    parts += "<div class='qnode null'>NULL</div>"
+    return f"<div class='flow' style='align-items:center'>{parts}</div>"
+
+
+def hash_html(buckets):
+    rows = ""
+    for index, chain in enumerate(buckets):
+        if len(chain) == 0:
+            content = "<span class='empty'>empty</span>"
+        else:
+            content = ""
+            for p in chain:
+                done = " done" if p.status == "Treated" else ""
+                content += (f"<span class='hnode{done}'><b>#{p.patient_id}</b> {html.escape(p.name)}</span>"
+                            f"<span class='harrow'>&#8594;</span>")
+            content += "<span class='hnull'>NULL</span>"
+        rows += f"<div class='brow'><div class='bidx'>[{index}]</div><div class='bchain'>{content}</div></div>"
+    return rows
+
+
+# ----------------------------------------------------------------------
+# SHORT NAMES for the three data structures
+# ----------------------------------------------------------------------
+hash_table = st.session_state.hash_table
+heap = st.session_state.emergency_heap
+queue = st.session_state.opd_queue
+
+# ----------------------------------------------------------------------
+# SIDEBAR  (demo helpers for the presentation)
+# ----------------------------------------------------------------------
+with st.sidebar:
+    st.markdown("### Demo tools")
+    st.button("Load sample patients", on_click=on_load_sample, use_container_width=True)
+    st.button("Reset system", on_click=on_reset, use_container_width=True)
+    st.markdown("---")
+    st.markdown("### Data structures used")
+    st.markdown(
+        "| Part | Structure | Speed |\n|---|---|---|\n"
+        "| Emergency | Max-Heap | O(log n) |\n"
+        "| Normal OPD | Linked List Queue | O(1) |\n"
+        "| Records | Hash Table | O(1) avg |"
+    )
+
+# ----------------------------------------------------------------------
+# HEADER + STATISTICS
+# ----------------------------------------------------------------------
+st.markdown(
+    "<div class='topbar'><div><div class='brand'>Hospital Patient Management System</div>"
+    "<div class='sub'>Data Structures and Algorithms project &middot; built from scratch in Python</div></div>"
+    f"<div class='pills'><span class='pill' style='color:{GREEN};border-color:{GREEN}'>Hash Table</span>"
+    f"<span class='pill' style='color:#FF8787;border-color:#FF8787'>Max-Heap</span>"
+    f"<span class='pill' style='color:#66D9E8;border-color:#66D9E8'>Linked List Queue</span></div></div>",
     unsafe_allow_html=True,
 )
-st.sidebar.markdown('<div class="brand-sub">Hospital Management System</div>', unsafe_allow_html=True)
 
-page = st.sidebar.radio(
-    "Navigation",
-    ["Dashboard", "Patients", "Register Patient", "Treatment Queue", "Search Patient"],
+stats = [
+    ("Emergency waiting", heap.size(), RED),
+    ("OPD waiting", queue.size(), BLUE),
+    ("Records stored", hash_table.count, GREEN),
+    ("Patients treated", st.session_state.treated_count, PURPLE),
+]
+for column, (label, value, color) in zip(st.columns(4), stats):
+    column.markdown(
+        f"<div class='stat' style='border-top-color:{color}'><div class='stat-label'>{label}</div>"
+        f"<div class='stat-value'>{value}</div></div>",
+        unsafe_allow_html=True,
+    )
+st.write("")
+
+# ----------------------------------------------------------------------
+# 3-COLUMN LAYOUT
+# ----------------------------------------------------------------------
+col1, col2, col3 = st.columns([1, 1.4, 1.25])
+
+# ============================ COLUMN 1: REGISTER ============================
+with col1:
+    with st.container(border=True):
+        st.markdown(section("Patient Registration", "Add a new patient to the system", "#0B5CAD"), unsafe_allow_html=True)
+        st.number_input("Patient ID", min_value=1, step=1, key="in_id")
+        st.text_input("Patient name", key="in_name", placeholder="Full name")
+        st.radio("Department", ["Emergency", "Normal OPD"], key="in_dept", horizontal=True)
+        if st.session_state.in_dept == "Emergency":
+            st.slider("Severity level (1 = mild, 10 = critical)", 1, 10, 5, key="in_sev")
+        else:
+            st.caption("Normal OPD patients are served in arrival order, so no severity is needed.")
+        st.button("Register patient", type="primary", on_click=on_register, use_container_width=True)
+        notice(st.session_state.msg_reg)
+
+# ============================ COLUMN 2: DOCTOR ============================
+with col2:
+    with st.container(border=True):
+        st.markdown(section("Doctor Console", "Call the next patient", "#0B2545"), unsafe_allow_html=True)
+        b1, b2 = st.columns(2)
+        b1.button("Treat next Emergency", on_click=on_treat_emergency, use_container_width=True)
+        b2.button("Treat next OPD", on_click=on_treat_opd, use_container_width=True)
+        notice(st.session_state.msg_doc)
+
+        st.markdown(section("Emergency Ward", "Max-Heap array. The root is always the most critical patient", RED), unsafe_allow_html=True)
+        st.markdown(heap_array_html(heap.to_list()), unsafe_allow_html=True)
+        if heap.size() > 0:
+            st.markdown(heap_tree_html(heap.to_list()), unsafe_allow_html=True)
+
+        st.markdown(section("Normal OPD", "Linked list queue. Served from FRONT, new patients join at REAR", BLUE), unsafe_allow_html=True)
+        st.markdown(queue_html(queue.to_list()), unsafe_allow_html=True)
+
+        st.markdown(section("Recent activity", "Last 8 actions", "#98A2B3"), unsafe_allow_html=True)
+        if len(st.session_state.log) == 0:
+            st.caption("Nothing yet.")
+        for entry in st.session_state.log:
+            st.markdown(f"<div class='log-item'>{html.escape(entry)}</div>", unsafe_allow_html=True)
+
+# ============================ COLUMN 3: HASH TABLE ============================
+with col3:
+    with st.container(border=True):
+        st.markdown(section("Search Patient", "Look up a record by ID using the hash table", PURPLE), unsafe_allow_html=True)
+        st.number_input("Patient ID to search", min_value=1, step=1, key="in_search")
+        st.button("Search", on_click=on_search, use_container_width=True)
+
+        result = st.session_state.search_result
+        if result is not None:
+            found, pid = result
+            bucket = hash_table.get_index(pid)
+            if found is None:
+                st.markdown(
+                    f"<div class='result no'><div class='r-title'>No record found</div>"
+                    f"ID {pid} maps to bucket [{bucket}] ({pid} % 7 = {bucket}), but nothing is stored there.</div>",
+                    unsafe_allow_html=True)
+            else:
+                severity = found.severity if found.department == "Emergency" else "N/A"
+                st.markdown(
+                    f"<div class='result ok'><div class='r-title'>Record found in bucket [{bucket}]</div>"
+                    f"<div class='r-row'><span>ID</span><b>{found.patient_id}</b></div>"
+                    f"<div class='r-row'><span>Name</span><b>{html.escape(found.name)}</b></div>"
+                    f"<div class='r-row'><span>Department</span><b>{found.department}</b></div>"
+                    f"<div class='r-row'><span>Severity</span><b>{severity}</b></div>"
+                    f"<div class='r-row'><span>Status</span><b>{found.status}</b></div></div>",
+                    unsafe_allow_html=True)
+
+        st.markdown(section("Hash Table", "7 buckets, index = ID % 7. Same bucket = chaining", GREEN), unsafe_allow_html=True)
+        st.markdown(hash_html(hash_table.get_buckets()), unsafe_allow_html=True)
+        st.caption("Grey records are already treated. They stay in the table as history.")
+
+st.markdown(
+    "<div class='footer'>Developed by M Armaghan &middot; Roll No. F24-2178 &middot; DSA Semester Project</div>",
+    unsafe_allow_html=True,
 )
-
-st.sidebar.markdown('<div class="side-caption">Project concepts</div>', unsafe_allow_html=True)
-st.sidebar.caption("Hash Table  •  Max-Heap  •  FIFO Queue")
-
-
-# -----------------------------------------------------------------------------
-# TOP HEADER
-# -----------------------------------------------------------------------------
-head_left, head_right = st.columns([3.8, 1])
-with head_left:
-    st.markdown('<p class="eyebrow">Thursday, 24 October 2024</p>', unsafe_allow_html=True)
-    st.markdown('<div class="main-title">Good morning, Doctor</div>', unsafe_allow_html=True)
-    st.markdown('<div class="main-subtitle">Here is today\'s patient activity and treatment queue.</div>', unsafe_allow_html=True)
-with head_right:
-    st.markdown('<div class="profile"><div class="avatar">SJ</div><div><div class="profile-name">Dr. Sarah Jenkins</div><div class="profile-role">Administrator</div></div></div>', unsafe_allow_html=True)
-
-
-# -----------------------------------------------------------------------------
-# DASHBOARD
-# -----------------------------------------------------------------------------
-if page == "Dashboard":
-    total = len(records.all_patients())
-    emergency_count = len(emergency_heap.items)
-    opd_count = len(normal_queue.items)
-    treated_count = len(st.session_state.treated)
-
-    metric_data = [
-        ("Total Patients", total, "Registered records", "users", "#2F80ED", ""),
-        ("Today's Visits", total, "Live project count", "calendar", "#16A6A0", "green"),
-        ("Available Doctors", "06 / 08", "75% active today", "heart", "#2F80ED", "green"),
-        ("Emergency Cases", emergency_count, "Priority treatment", "alert", "#E85D75", "red"),
-    ]
-
-    columns = st.columns(4)
-    for column, (label, value, note, icon_name, color, note_class) in zip(columns, metric_data):
-        with column:
-            st.markdown(
-                f"<div class='metric'><div class='metric-top'><div class='metric-icon'>{icon(icon_name, color, 20)}</div></div><div class='metric-label'>{label}</div><div class='metric-number'>{value}</div><div class='metric-note {note_class}'>{note}</div></div>",
-                unsafe_allow_html=True,
-            )
-
-    st.markdown('<div class="section-heading">Patient activity</div>', unsafe_allow_html=True)
-    main, side = st.columns([1.65, 1])
-
-    with main:
-        st.markdown(f'<div class="panel"><div class="panel-title">Recent Patient Registrations</div><div class="panel-subtitle">Latest records from the hospital queue</div></div>', unsafe_allow_html=True)
-        recent = records.all_patients()[-8:]
-        if recent:
-            st.dataframe(table_rows(recent), use_container_width=True, hide_index=True)
-        else:
-            st.markdown('<div class="panel"><div class="empty">No patients registered yet.</div></div>', unsafe_allow_html=True)
-
-    with side:
-        st.markdown('<div class="panel"><div class="panel-title">Department-wise Load</div><div class="panel-subtitle">Current patient distribution</div></div>', unsafe_allow_html=True)
-        st.write("")
-        st.metric("Emergency", emergency_count)
-        st.metric("General OPD", opd_count)
-        st.metric("Treated", treated_count)
-
-    st.markdown('<div class="section-heading">Upcoming treatment</div>', unsafe_allow_html=True)
-    first, second = st.columns(2)
-
-    with first:
-        st.markdown('<div class="panel"><div class="panel-title">Priority Patient</div><div class="panel-subtitle">Max-heap top element</div></div>', unsafe_allow_html=True)
-        next_emergency = emergency_heap.peek()
-        if next_emergency:
-            st.markdown(card(next_emergency), unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="panel"><div class="empty">No emergency patient waiting.</div></div>', unsafe_allow_html=True)
-
-    with second:
-        st.markdown('<div class="panel"><div class="panel-title">Upcoming OPD Appointments</div><div class="panel-subtitle">First-in, first-out queue</div></div>', unsafe_allow_html=True)
-        if normal_queue.items:
-            for patient in normal_queue.items[:3]:
-                st.markdown(card(patient), unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="panel"><div class="empty">No OPD patient waiting.</div></div>', unsafe_allow_html=True)
-
-
-# -----------------------------------------------------------------------------
-# PATIENTS
-# -----------------------------------------------------------------------------
-elif page == "Patients":
-    show_header("Patient records", "View waiting patients and completed visits.")
-    waiting_tab, treated_tab = st.tabs(["Waiting Patients", "Treated Patients"])
-
-    with waiting_tab:
-        current = waiting_patients()
-        if current:
-            st.dataframe(table_rows(current), use_container_width=True, hide_index=True)
-        else:
-            st.info("No patients are waiting.")
-
-    with treated_tab:
-        if st.session_state.treated:
-            st.dataframe(table_rows(st.session_state.treated), use_container_width=True, hide_index=True)
-        else:
-            st.info("No patient has been treated yet.")
-
-
-# -----------------------------------------------------------------------------
-# REGISTER PATIENT
-# -----------------------------------------------------------------------------
-elif page == "Register Patient":
-    show_header("Register a patient", "Create a patient record and send it to the correct queue.")
-
-    with st.form("registration_form"):
-        left, right = st.columns(2)
-        with left:
-            name = st.text_input("Patient name")
-            age = st.number_input("Age", min_value=1, max_value=120, value=25)
-            problem = st.text_input("Health problem")
-        with right:
-            department = st.selectbox("Department", ["General OPD", "Emergency"])
-            if department == "Emergency":
-                severity = st.slider("Severity level", 1, 10, 5)
-                st.markdown('<div class="info-strip">Higher severity patients receive earlier treatment.</div>', unsafe_allow_html=True)
-            else:
-                severity = 0
-                st.markdown('<div class="info-strip">Normal OPD follows first-in, first-out order.</div>', unsafe_allow_html=True)
-
-        save = st.form_submit_button("Register Patient", type="primary", use_container_width=True)
-
-    if save:
-        name = name.strip()
-        problem = problem.strip()
-        if not name or not problem:
-            st.error("Please enter the patient name and health problem.")
-        else:
-            st.session_state.arrival_no += 1
-            priority = 1 if department == "Emergency" else 2
-            patient = Patient(st.session_state.next_id, name, int(age), problem, department, priority, st.session_state.arrival_no)
-            records.add(patient)
-            if department == "Emergency":
-                emergency_heap.add(patient)
-            else:
-                normal_queue.add(patient)
-            st.session_state.next_id += 1
-            st.success(f"{name} registered successfully with ID {patient.patient_id}.")
-
-
-# -----------------------------------------------------------------------------
-# TREATMENT QUEUE
-# -----------------------------------------------------------------------------
-elif page == "Treatment Queue":
-    show_header("Treatment queue", "Use the correct data structure to call the next patient.")
-    left, right = st.columns([1, 1.7])
-
-    with left:
-        st.markdown('<div class="panel"><div class="panel-title">Treatment rules</div><br><div class="panel-subtitle">Emergency patients use the max-heap. Normal OPD patients use the FIFO queue.</div></div>', unsafe_allow_html=True)
-        st.write("")
-        if st.button("Call Next Emergency", type="primary", use_container_width=True):
-            patient = emergency_heap.remove_next()
-            if patient:
-                patient.status = "Treated"
-                st.session_state.treated.append(patient)
-                st.success(f"Treating {patient.name} (ID {patient.patient_id}).")
-            else:
-                st.warning("No emergency patient is waiting.")
-
-        if st.button("Call Next OPD", use_container_width=True):
-            patient = normal_queue.remove_next()
-            if patient:
-                patient.status = "Treated"
-                st.session_state.treated.append(patient)
-                st.success(f"Treating {patient.name} (ID {patient.patient_id}).")
-            else:
-                st.warning("No OPD patient is waiting.")
-
-    with right:
-        st.markdown('<div class="panel"><div class="panel-title">Live waiting queue</div><div class="panel-subtitle">Patients currently waiting for treatment</div></div>', unsafe_allow_html=True)
-        current = waiting_patients()
-        if current:
-            st.dataframe(table_rows(current), use_container_width=True, hide_index=True)
-        else:
-            st.markdown('<div class="panel"><div class="empty">The waiting queue is empty.</div></div>', unsafe_allow_html=True)
-
-
-# -----------------------------------------------------------------------------
-# SEARCH PATIENT
-# -----------------------------------------------------------------------------
-else:
-    show_header("Search patient", "Find a patient quickly through the hash table.")
-    patient_id = st.number_input("Patient ID", min_value=1001, step=1)
-    if st.button("Search Patient", type="primary"):
-        patient = records.find(int(patient_id))
-        if patient:
-            st.success("Patient found in the hash table.")
-            st.dataframe(table_rows([patient]), use_container_width=True, hide_index=True)
-        else:
-            st.error("Patient ID was not found.")
-
-
-
 
 
